@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bridge Builders Lab — Engineering Game for Kids</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Navigation / HUD Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-levels" class="pill-btn level-pill" title="Choose Level">
+          <span class="pill-icon">🌉</span>
+          <span id="hud-level-name">Level 1: First Crossing</span>
+          <span class="caret">▾</span>
+        </button>
+        <div id="hud-stars-display" class="hud-stars" title="Best Stars Earned">☆☆☆</div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="budget-widget" id="budget-widget">
+          <div class="budget-header">
+            <span class="budget-label">BUDGET</span>
+            <span class="budget-values">
+              <strong id="hud-cost">$0</strong>
+              <span class="budget-sep">/</span>
+              <span id="hud-budget">$900</span>
+            </span>
+          </div>
+          <div class="budget-bar-track">
+            <div id="budget-bar-fill" class="budget-bar-fill"></div>
+            <div id="budget-par-marker" class="budget-par-marker" title="3-Star Par Target">★</div>
+          </div>
+        </div>
+
+        <div class="stress-widget hidden" id="stress-widget">
+          <div class="budget-header">
+            <span class="budget-label">MAX STRESS</span>
+            <strong id="hud-stress-pct">0%</strong>
+          </div>
+          <div class="budget-bar-track">
+            <div id="stress-bar-fill" class="stress-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="sim-speed-group" class="segmented-control hidden" title="Simulation Speed">
+          <button class="seg-btn" data-speed="0.4">0.4x</button>
+          <button class="seg-btn active" data-speed="1">1x</button>
+          <button class="seg-btn" data-speed="1.8">2x</button>
+        </div>
+
+        <button id="btn-force-view" class="icon-btn hidden" title="Toggle Push/Pull Force View">
+          <span>⚡</span>
+          <span class="btn-text">Forces</span>
+        </button>
+
+        <button id="btn-test" class="primary-action-btn">
+          <span id="btn-test-icon">▶</span>
+          <span id="btn-test-label">TEST BRIDGE</span>
+        </button>
+
+        <button id="btn-guide" class="icon-btn" title="Engineer's Guide">
+          <span>📘</span>
+          <span class="btn-text">Guide</span>
+        </button>
+
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
+    <main class="stage-container">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Mission Banner (Collapsible top-left overlay) -->
+      <div id="mission-card" class="mission-card">
+        <div class="mission-card-header">
+          <span class="mission-badge" id="mission-concept">CONCEPT: SUPPORT</span>
+          <button id="btn-close-mission" class="mini-close" title="Hide Mission Tip">✕</button>
+        </div>
+        <p id="mission-desc">Connect the cliffs with a road, then support it with wood beams underneath or triangles above!</p>
+        <div class="mission-vehicle-row">
+          <span id="mission-vehicle-badge" class="vehicle-chip">🚙 Scout Buggy (Light)</span>
+          <span id="mission-par-badge" class="par-chip">★3 Par: $650</span>
+        </div>
+      </div>
+
+      <!-- Floating Toast / Hint Banner -->
+      <div id="toast-banner" class="toast-banner hidden">
+        <span id="toast-icon">💡</span>
+        <span id="toast-text">Hint text here</span>
+      </div>
+
+      <!-- Sandbox Controls Drawer (Visible only in Sandbox Mode) -->
+      <div id="sandbox-panel" class="sandbox-panel hidden">
+        <div class="sandbox-title">🧪 Sandbox Settings</div>
+        <label class="sandbox-row">
+          <span>Gap Width</span>
+          <select id="sb-gap">
+            <option value="4">Small (4)</option>
+            <option value="6" selected>Medium (6)</option>
+            <option value="8">Wide (8)</option>
+            <option value="10">Giant (10)</option>
+          </select>
+        </label>
+        <label class="sandbox-row">
+          <span>Anchors</span>
+          <select id="sb-anchors">
+            <option value="cliff" selected>Cliff Walls</option>
+            <option value="pier">Center Pier</option>
+            <option value="towers">High Towers</option>
+            <option value="all">Canyon + Towers</option>
+          </select>
+        </label>
+        <label class="sandbox-row">
+          <span>Vehicle</span>
+          <select id="sb-vehicle">
+            <option value="buggy">Scout Buggy</option>
+            <option value="van">Delivery Van</option>
+            <option value="bus">School Bus</option>
+            <option value="truck" selected>Heavy Dump Truck</option>
+            <option value="convoy">Twin Convoy</option>
+          </select>
+        </label>
+        <button id="btn-sb-apply" class="sb-apply-btn">Reset Terrain</button>
+      </div>
+
+      <!-- Force Legend (Visible when Force View is active during Test) -->
+      <div id="force-legend" class="force-legend hidden">
+        <div class="legend-item"><span class="swatch swatch-push"></span> Compression (Push)</div>
+        <div class="legend-item"><span class="swatch swatch-pull"></span> Tension (Pull)</div>
+        <div class="legend-item"><span class="swatch swatch-slack"></span> Slack / Calm</div>
+      </div>
+    </main>
+
+    <!-- Bottom Toolbar (Build Mode Controls) -->
+    <footer class="bottom-bar" id="bottom-bar">
+      <div class="materials-tray" id="materials-tray">
+        <!-- Populated dynamically by JS based on unlocked materials -->
+      </div>
+
+      <div class="tools-divider"></div>
+
+      <div class="edit-tools">
+        <button id="tool-erase" class="tool-btn" title="Erase Beam or Node (E or Right-Click)">
+          <span class="tool-emoji">🧹</span>
+          <span class="tool-label">Erase</span>
+        </button>
+        <button id="btn-undo" class="tool-btn" title="Undo (Ctrl/Cmd+Z)">
+          <span class="tool-emoji">↩️</span>
+          <span class="tool-label">Undo</span>
+        </button>
+        <button id="btn-redo" class="tool-btn" title="Redo (Ctrl/Cmd+Y)">
+          <span class="tool-emoji">↪️</span>
+          <span class="tool-label">Redo</span>
+        </button>
+        <button id="btn-hint" class="tool-btn hint-btn" title="Get an Engineering Hint">
+          <span class="tool-emoji">💡</span>
+          <span class="tool-label">Hint</span>
+        </button>
+        <button id="btn-clear" class="tool-btn danger-btn" title="Clear Bridge">
+          <span class="tool-emoji">🗑️</span>
+          <span class="tool-label">Clear</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Modal: Level Select -->
+    <div id="modal-levels" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-label="Choose Your Bridge Challenge">
+        <div class="modal-header">
+          <h2>🌉 Choose Your Bridge Challenge</h2>
+          <button class="modal-close" data-close="modal-levels">✕</button>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+        <div class="modal-footer-bar">
+          <button id="btn-open-sandbox" class="sandbox-launch-btn">
+            🧪 Open Free-Build Sandbox Lab
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Engineer's Guide -->
+    <div id="modal-guide" class="modal-backdrop hidden">
+      <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-label="Junior Engineer's Handbook">
+        <div class="modal-header">
+          <h2>📘 Junior Engineer's Handbook</h2>
+          <button class="modal-close" data-close="modal-guide">✕</button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-card">
+            <div class="guide-svg">
+              <svg viewBox="0 0 180 95" width="180" height="95">
+                <!-- Floppy Square -->
+                <rect x="18" y="24" width="44" height="44" fill="none" stroke="#ef4444" stroke-width="4" transform="skewX(-14)" />
+                <text x="42" y="86" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">Square flops!</text>
+                <!-- Strong Triangle -->
+                <polygon points="105,68 135,20 165,68" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="4" stroke-linejoin="round"/>
+                <circle cx="105" cy="68" r="4" fill="#065f46"/>
+                <circle cx="135" cy="20" r="4" fill="#065f46"/>
+                <circle cx="165" cy="68" r="4" fill="#065f46"/>
+                <text x="135" y="86" text-anchor="middle" font-size="11" fill="#059669" font-weight="700">Triangle locks!</text>
+              </svg>
+            </div>
+            <h3>1. Triangles Are Superheroes</h3>
+            <p>A 4-sided rectangle can squish sideways. Adding a diagonal beam splits it into <strong>triangles</strong>—the only shape that cannot change without bending its sides!</p>
+          </div>
+
+          <div class="guide-card">
+            <div class="guide-svg">
+              <svg viewBox="0 0 240 95" width="240" height="95">
+                <!-- Push -->
+                <line x1="36" y1="30" x2="204" y2="30" stroke="#2563eb" stroke-width="7" stroke-linecap="round"/>
+                <polygon points="84,30 72,23 72,37" fill="#fff"/>
+                <polygon points="156,30 168,23 168,37" fill="#fff"/>
+                <text x="120" y="15" text-anchor="middle" font-size="11" fill="#1d4ed8" font-weight="700">PUSH (Compression) • Wood / Steel</text>
+                <!-- Pull -->
+                <line x1="36" y1="66" x2="204" y2="66" stroke="#db2777" stroke-width="4" stroke-dasharray="6,3"/>
+                <polygon points="50,66 62,60 62,72" fill="#db2777"/>
+                <polygon points="190,66 178,60 178,72" fill="#db2777"/>
+                <text x="120" y="87" text-anchor="middle" font-size="11" fill="#be185d" font-weight="700">PULL (Tension) • Great for Cables</text>
+              </svg>
+            </div>
+            <h3>2. Push vs. Pull Forces</h3>
+            <p>Top beams and arches get <strong>pushed</strong> together (Compression). Bottom beams and hanging wires get <strong>pulled</strong> apart (Tension). Click <strong>⚡ Forces</strong> during a test to see them!</p>
+          </div>
+
+          <div class="guide-card">
+            <div class="guide-svg">
+              <svg viewBox="0 0 180 95" width="180" height="95">
+                <path d="M 15 72 Q 90 12 165 72" fill="none" stroke="#475569" stroke-width="5"/>
+                <line x1="15" y1="42" x2="165" y2="42" stroke="#1e293b" stroke-width="5"/>
+                <line x1="52" y1="42" x2="52" y2="51" stroke="#64748b" stroke-width="3"/>
+                <line x1="90" y1="42" x2="90" y2="42" stroke="#64748b" stroke-width="3"/>
+                <line x1="128" y1="42" x2="128" y2="51" stroke="#64748b" stroke-width="3"/>
+                <circle cx="15" cy="72" r="5" fill="#f59e0b"/>
+                <circle cx="165" cy="72" r="5" fill="#f59e0b"/>
+                <text x="90" y="88" text-anchor="middle" font-size="11" fill="#334155" font-weight="700">Send weight into cliff anchors!</text>
+              </svg>
+            </div>
+            <h3>3. Use Your Anchors</h3>
+            <p>Orange bolts on cliffs, canyon walls, piers, and towers never move. Route your bridge's weight into those solid rock anchors!</p>
+          </div>
+
+          <div class="guide-card">
+            <div class="guide-svg">
+              <svg viewBox="0 0 180 95" width="180" height="95">
+                <rect x="20" y="25" width="140" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+                <text x="90" y="45" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Drag from dots to build</text>
+                <text x="90" y="61" text-anchor="middle" font-size="11" fill="#475569">Right-click to erase • Space to Test</text>
+              </svg>
+            </div>
+            <h3>4. Controls & Pro Tips</h3>
+            <p>Drag from any dot to build a beam. Watch beams turn <strong>yellow</strong> or <strong>red</strong> in Slow Motion (0.4x) to find weak spots and reinforce them!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Result / Engineer's Report (Win or Fail) -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card modal-result-card" role="dialog" aria-modal="true" aria-label="Bridge Test Results">
+        <div id="result-banner" class="result-banner win">
+          <div id="result-emoji" class="result-emoji">🏆</div>
+          <h2 id="result-title">Bridge Success!</h2>
+          <div id="result-stars" class="result-stars">★★★</div>
+        </div>
+        <div class="result-body">
+          <div class="result-stats" id="result-stats">
+            <div class="stat-box">
+              <span class="stat-label">Bridge Cost</span>
+              <strong id="stat-cost">$520</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Peak Stress</span>
+              <strong id="stat-stress">64%</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Broken Parts</span>
+              <strong id="stat-broken">0</strong>
+            </div>
+          </div>
+
+          <div class="diagnostic-box" id="diagnostic-box">
+            <div class="diagnostic-title" id="diagnostic-title">🔬 Engineer's Observation</div>
+            <p id="diagnostic-text">Great truss design! Your triangles shared the weight smoothly.</p>
+          </div>
+
+          <div class="result-actions">
+            <button id="btn-result-edit" class="secondary-btn">🔧 Edit Bridge</button>
+            <button id="btn-result-replay" class="secondary-btn">▶ Test Again</button>
+            <button id="btn-result-next" class="primary-action-btn">Next Level →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (Classic script tags so index.html works seamlessly both locally and over HTTP) -->
+  <script src="js/audio.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
