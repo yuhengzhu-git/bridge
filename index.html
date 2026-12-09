@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bridge Lab" />
+  <meta name="theme-color" content="#ffffff" />
   <title>Bridge Builders Lab — Engineering Game for Kids</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,7 +21,7 @@
     <header class="topbar">
       <div class="topbar-left">
         <button id="btn-levels" class="pill-btn level-pill" title="Choose Level">
-          <span class="pill-icon">🌉</span>
+          <img src="icons/icon-192.png" alt="Bridge Lab" class="brand-icon" />
           <span id="hud-level-name">Level 1: First Crossing</span>
           <span class="caret">▾</span>
         </button>

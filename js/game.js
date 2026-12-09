@@ -6,7 +6,9 @@ window.BridgeLab = window.BridgeLab || {};
 (function (BL) {
   const STORAGE_KEY = 'bridge_builders_lab_v1';
   const SNAP_NODE_RADIUS = 22;
+  const SNAP_NODE_TOUCH_RADIUS = 32;
   const HOVER_BEAM_DIST = 13;
+  const HOVER_BEAM_TOUCH_DIST = 24;
 
   class BridgeGame {
     constructor() {
@@ -268,9 +270,9 @@ window.BridgeLab = window.BridgeLab || {};
       return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
     }
 
-    _snapPoint(wx, wy) {
-      // Prioritize snapping to existing nodes/anchors
-      const near = this._findNearestNode(wx, wy, SNAP_NODE_RADIUS);
+    _snapPoint(wx, wy, isTouch = false) {
+      // Prioritize snapping to existing nodes/anchors (generous hit radius for finger touch)
+      const near = this._findNearestNode(wx, wy, isTouch ? SNAP_NODE_TOUCH_RADIUS : SNAP_NODE_RADIUS);
       if (near) return { x: near.x, y: near.y, node: near };
 
       // Snap to 60px grid intersections
@@ -562,15 +564,19 @@ window.BridgeLab = window.BridgeLab || {};
     _bindCanvasEvents() {
       // Disable context menu on canvas so right-click cleanly erases
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      // Prevent iOS Safari bounce/scroll gestures while dragging beams on the canvas
+      this.canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+      this.canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
       this.canvas.addEventListener('pointerdown', (e) => {
         if (this.mode !== 'build') return;
         this.canvas.setPointerCapture(e.pointerId);
+        const isTouch = e.pointerType === 'touch';
         const pos = this._getWorldPosFromEvent(e);
 
         // Right-click OR Erase tool -> erase beam
         if (e.button === 2 || this.tool === 'erase') {
-          const beam = this._findNearestBeam(pos.x, pos.y);
+          const beam = this._findNearestBeam(pos.x, pos.y, isTouch ? HOVER_BEAM_TOUCH_DIST : HOVER_BEAM_DIST);
           if (beam) {
             this._eraseBeam(beam);
             this.hoveredBeamId = null;
@@ -579,7 +585,7 @@ window.BridgeLab = window.BridgeLab || {};
         }
 
         // Start dragging a new beam from snapped start point
-        const start = this._snapPoint(pos.x, pos.y);
+        const start = this._snapPoint(pos.x, pos.y, isTouch);
         if (this._isInsideSolidTerrain(start.x, start.y)) return;
 
         this.isDragging = true;
@@ -589,10 +595,11 @@ window.BridgeLab = window.BridgeLab || {};
 
       this.canvas.addEventListener('pointermove', (e) => {
         if (this.mode !== 'build') return;
+        const isTouch = e.pointerType === 'touch';
         const pos = this._getWorldPosFromEvent(e);
 
         if (this.isDragging && this.dragStartPos) {
-          const end = this._snapPoint(pos.x, pos.y);
+          const end = this._snapPoint(pos.x, pos.y, isTouch);
           const check = this._validateDraftBeam(this.dragStartPos, end, this.selectedMaterial);
           this.dragPreview = {
             x1: this.dragStartPos.x,
@@ -611,12 +618,12 @@ window.BridgeLab = window.BridgeLab || {};
 
         // Hover feedback
         if (this.tool === 'erase') {
-          const b = this._findNearestBeam(pos.x, pos.y);
+          const b = this._findNearestBeam(pos.x, pos.y, isTouch ? HOVER_BEAM_TOUCH_DIST : HOVER_BEAM_DIST);
           this.hoveredBeamId = b ? b.id : null;
           this.hoveredNodeId = null;
           this.canvas.style.cursor = b ? 'pointer' : 'not-allowed';
         } else {
-          const n = this._findNearestNode(pos.x, pos.y);
+          const n = this._findNearestNode(pos.x, pos.y, isTouch ? SNAP_NODE_TOUCH_RADIUS : SNAP_NODE_RADIUS);
           this.hoveredNodeId = n ? n.id : null;
           this.hoveredBeamId = null;
           this.canvas.style.cursor = 'crosshair';
@@ -625,8 +632,9 @@ window.BridgeLab = window.BridgeLab || {};
 
       const finishDrag = (e) => {
         if (!this.isDragging || !this.dragStartPos) return;
+        const isTouch = e.pointerType === 'touch';
         const pos = this._getWorldPosFromEvent(e);
-        const end = this._snapPoint(pos.x, pos.y);
+        const end = this._snapPoint(pos.x, pos.y, isTouch);
         this._commitBeam(this.dragStartPos, end, this.selectedMaterial);
         this.isDragging = false;
         this.dragStartPos = null;
@@ -978,8 +986,12 @@ window.BridgeLab = window.BridgeLab || {};
     }
   }
 
-  // Boot game on DOM ready
+  // Boot game on DOM ready & register offline service worker when hosted over HTTP/HTTPS
   window.addEventListener('DOMContentLoaded', () => {
     window.game = new BridgeGame();
+
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   });
 })(window.BridgeLab);
